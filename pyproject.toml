@@ -1,7 +1,7 @@
 [project]
 name = "rb-export"
 version = "0.1.0"
-description = "Copy the music files of Rekordbox 7 playlists into folders (macOS)"
+description = "Copy the music files of Rekordbox 7 playlists into folders (macOS, Windows, Linux)"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.13"

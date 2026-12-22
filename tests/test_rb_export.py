@@ -1,5 +1,7 @@
 """End-to-end tests with a small, encrypted, hand-made master.db."""
 
+import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -20,7 +22,7 @@ def library(tmp_path):
     music = tmp_path / "music"
     for rel in ("a/track.mp3", "b/track.mp3", "c/Árvíztűrő.wav"):  # non-ASCII name on purpose
         (music / rel).parent.mkdir(parents=True, exist_ok=True)
-        (music / rel).write_text(rel)
+        (music / rel).write_text(rel, encoding="utf-8")
 
     db_path = tmp_path / "master.db"
     engine = create_engine(f"sqlite+pysqlcipher://:{deobfuscate(BLOB)}@/{db_path}?", module=dbapi2)
@@ -49,12 +51,9 @@ def library(tmp_path):
         playlist("3", "Set", 0, seq=2)
         playlist("4", "Set", 0, parent="1", seq=2)
         playlist("5", "Deleted", 0, seq=3, deleted=1)
-        paths = [
-            str(music / "a/track.mp3"),
-            str(music / "b/track.mp3"),
-            str(music / "c/Árvíztűrő.wav"),
-            str(music / "gone.mp3"),
-        ]
+        # Rekordbox stores forward slashes on every system
+        names = ["a/track.mp3", "b/track.mp3", "c/Árvíztűrő.wav", "gone.mp3"]
+        paths = [(music / name).as_posix() for name in names]
         for i, path in enumerate(paths, 1):
             s.add(models.DjmdContent.create(ID=str(i), Title=f"T{i}", FolderPath=path))
             s.add(
@@ -122,12 +121,49 @@ def test_existing_file_kept_unless_overwrite(library, tmp_path, monkeypatch, cap
 
 
 def test_interactive_dry_run(library, tmp_path, monkeypatch, capsys):
-    answers = iter(["9", "1-3", str(tmp_path / "my\\ out")])
+    # never open a real folder window (macOS), use the typed path instead
+    no_dialog = subprocess.CompletedProcess([], returncode=1, stdout="", stderr="")
+    monkeypatch.setattr(rb_export.subprocess, "run", lambda *a, **k: no_dialog)
+    answers = iter(["9", "1-3", f'"{tmp_path / "my out"}"'])
     monkeypatch.setattr("builtins.input", lambda _: next(answers))
     assert run(monkeypatch, "--db", library, "-n") == 1
     out = capsys.readouterr().out
     assert "Invalid" in out and "3 to copy" in out
     assert not (tmp_path / "my out").exists()
+
+
+def test_dragged_path(tmp_path):
+    folder = tmp_path / "my out"
+    assert rb_export.parse_typed_path(f'"{folder}" ') == folder
+    if sys.platform != "win32":
+        assert rb_export.parse_typed_path(str(folder).replace(" ", "\\ ")) == folder
+
+
+@pytest.mark.parametrize(
+    "name,expected",
+    [("CON", "_CON"), ("aux.mp3", "_aux.mp3"), ("Console", "Console"), ('a:b?"c', "a-b--c")],
+)
+def test_safe_name(name, expected):
+    assert rb_export.safe_name(name) == expected
+
+
+def test_overwrite_read_only_file(tmp_path):
+    source, target = tmp_path / "source.mp3", tmp_path / "target.mp3"
+    source.write_text("new")
+    target.write_text("old")
+    target.chmod(0o444)
+    rb_export.clone_or_copy(source, target)
+    assert target.read_text() == "new"
+
+
+def test_output_with_old_code_page(library):
+    result = subprocess.run(
+        [sys.executable, rb_export.__file__, "--db", str(library), "--list"],
+        capture_output=True,
+        env={**os.environ, "PYTHONIOENCODING": "cp1252"},
+    )
+    assert result.returncode == 0, result.stderr
+    assert b"Warm/up" in result.stdout
 
 
 @pytest.mark.parametrize("text,expected", [("1,3-5", [0, 2, 3, 4]), ("2 2", [1])])

@@ -1,7 +1,7 @@
 # rb-export
 
 Copy the music files of your Rekordbox 7 playlists into folders.
-Each playlist gets its own folder. Made for macOS, needs Python 3.13 or newer.
+Each playlist gets its own folder. Works on macOS, Windows and Linux, needs Python 3.13 or newer.
 
 ```
 output folder/
@@ -13,7 +13,7 @@ output folder/
 
 ## Quick start
 
-You need [uv](https://docs.astral.sh/uv/) (`brew install uv`).
+You need [uv](https://docs.astral.sh/uv/getting-started/installation/).
 It installs Python and everything else for you.
 
 ```bash
@@ -26,6 +26,7 @@ Full guide: [How to use rb-export](docs/USAGE.md)
 
 ## Good to know
 
+- Rekordbox does not run on Linux. There you need `--db` and music paths that exist on that computer.
 - The Rekordbox database is only read. Your original music files are never changed.
 - Files that already exist in the output folder are kept. Use `--overwrite` to replace them.
 

@@ -6,12 +6,28 @@ your original music files are never changed.
 
 ## 1. Install (only once)
 
-You need: macOS, Rekordbox 7 and [uv](https://docs.astral.sh/uv/).
+You need [uv](https://docs.astral.sh/uv/) and a Rekordbox 7 library.
 uv installs Python (3.13 or newer) and the other parts for you.
+
+Install uv on macOS:
 
 ```bash
 brew install uv
 ```
+
+On Windows (PowerShell):
+
+```powershell
+winget install astral-sh.uv
+```
+
+On Linux:
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+Then, on every system:
 
 ```bash
 git clone https://github.com/cloudmentor-hu/rb-export.git
@@ -26,6 +42,20 @@ Until the program is in the main branch, switch to the development branch:
 ```bash
 git switch claude/focused-cray-ftukb0
 ```
+
+### Differences between systems
+
+| System | Database found automatically | How you choose the output folder |
+|---|---|---|
+| macOS | yes | Finder window |
+| Windows | yes | type or drag the path |
+| Linux | no, use `--db FILE` | type or drag the path |
+
+Rekordbox does not run on Linux. The program can read a copy of `master.db` there, but it
+only finds music files if the paths stored in the database exist on that computer. A library
+made on a Mac or Windows computer usually has paths that do not exist on Linux.
+
+On Windows, write paths like this: `-d E:\\Music`.
 
 ## 2. Your first run
 
@@ -53,8 +83,8 @@ uv run rb-export --dry-run
    | `1-3` | playlists 1, 2 and 3 |
    | `1,3-5` | playlists 1, 3, 4 and 5 |
 
-3. Choose the output folder in the Finder window. If no window opens, the program asks
-   for a path. You can drag a folder from Finder into the Terminal.
+3. Choose the output folder. On macOS a Finder window opens. On other systems (or if no
+   window opens) the program asks for a path. You can drag a folder into the terminal.
 
 4. Check the result. If it looks good, run it again without `--dry-run`:
 
@@ -147,13 +177,13 @@ If something is missing or an error happens, the program ends with exit code 1.
 
 | Problem | What to do |
 |---|---|
-| "Cannot open the Rekordbox database" | Give the path yourself: `--db ~/Library/Pioneer/rekordbox/master.db`. If you moved your library, use the `master.db` file there. |
+| "Cannot open the Rekordbox database" | Give the path yourself with `--db`. macOS: `~/Library/Pioneer/rekordbox/master.db`. Windows: `%APPDATA%\Pioneer\rekordbox\master.db` (in PowerShell: `$env:APPDATA\Pioneer\rekordbox\master.db`). If you moved your library, use the `master.db` there. |
 | Warning "Rekordbox is running!" | Close Rekordbox and run the program again. |
 | Many missing files | Check that the drive with your music is connected. In Rekordbox, *Relocate* can fix the paths. |
-| Streaming tracks are missing (Beatport, Tidal, etc.) | They have no music file on your Mac, so they cannot be copied. |
-| "Operation not permitted" | System Settings → Privacy & Security → Files and Folders: allow Terminal. |
+| Streaming tracks are missing (Beatport, Tidal, etc.) | They have no music file on your computer, so they cannot be copied. |
+| "Operation not permitted" (macOS) | System Settings → Privacy & Security → Files and Folders: allow Terminal. |
 | "The destination drive is full" | Free some space and run again. It continues where it stopped. |
-| "command not found: uv" | Run `brew install uv`, then open a new Terminal window. |
+| "uv" is not found | Install uv (see section 1), then open a new terminal window. |
 
 ## 8. Install as a command (optional)
 

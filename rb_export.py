@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Copy the music files of Rekordbox 7 playlists into folders (macOS).
+"""Copy the music files of Rekordbox 7 playlists into folders (macOS, Windows, Linux).
 
 The database is only read. Your original music files are never changed.
 """
@@ -10,6 +10,7 @@ import errno
 import os
 import shlex
 import shutil
+import stat
 import subprocess
 import sys
 import unicodedata
@@ -19,7 +20,10 @@ from pathlib import Path
 
 from pyrekordbox import MasterDatabase
 
-DEFAULT_DB = Path.home() / "Library/Pioneer/rekordbox/master.db"
+# names that Windows does not allow, with any extension
+WINDOWS_RESERVED = {"con", "prn", "aux", "nul"} | {
+    f"{port}{number}" for port in ("com", "lpt") for number in range(1, 10)
+}
 
 
 @dataclass
@@ -35,18 +39,30 @@ class Playlist:
         return "/".join(self.path)
 
 
+def default_db_path() -> Path | None:
+    """The usual place of master.db. Rekordbox does not exist on Linux."""
+    if sys.platform == "darwin":
+        return Path.home() / "Library/Pioneer/rekordbox/master.db"
+    if sys.platform == "win32" and (appdata := os.environ.get("APPDATA")):
+        return Path(appdata) / "Pioneer/rekordbox/master.db"
+    return None
+
+
 # --- database --------------------------------------------------------------
 
 
 def open_database(db_path: Path | None) -> MasterDatabase:
     if db_path:
         return MasterDatabase(path=db_path)
+    default = default_db_path()
+    if default is None:
+        raise FileNotFoundError("Rekordbox is not available on this system. Use --db FILE.")
     try:
         return MasterDatabase()
     except Exception:
-        # if the Rekordbox settings cannot be read, try the usual macOS location
-        if DEFAULT_DB.exists():
-            return MasterDatabase(path=DEFAULT_DB)
+        # if the Rekordbox settings cannot be read, try the usual location
+        if default.exists():
+            return MasterDatabase(path=default)
         raise
 
 
@@ -86,9 +102,11 @@ def playlist_tracks(db: MasterDatabase, playlist: Playlist) -> list:
 
 
 def safe_name(name: str, max_bytes: int = 240) -> str:
-    """A file or folder name that works on macOS and on exFAT drives."""
+    """A file or folder name that works on macOS, Windows, Linux and exFAT drives."""
     name = "".join("-" if c in '/\\:*?"<>|' or ord(c) < 32 else c for c in name)
     name = name.strip().lstrip(".").rstrip(". ") or "Unnamed"
+    if name.split(".")[0].rstrip().casefold() in WINDOWS_RESERVED:
+        name = f"_{name}"
     stem, ext = os.path.splitext(name)
     while len((stem + ext).encode()) > max_bytes and stem:
         stem = stem[:-1]
@@ -126,7 +144,7 @@ def folder_names(playlists: list[Playlist]) -> dict[str, str]:
 
 def find_source(track) -> Path | None:
     for raw in (track.FolderPath, track.rb_LocalFolderPath):
-        if not raw or not raw.startswith("/"):  # streaming or cloud ID
+        if not raw or not Path(raw).is_absolute():  # streaming or cloud ID
             continue
         for candidate in (
             raw,
@@ -137,6 +155,12 @@ def find_source(track) -> Path | None:
             if path.is_file():
                 return path
     return None
+
+
+def make_writable(path: Path) -> None:
+    """Windows cannot replace or delete a read-only file."""
+    if sys.platform == "win32" and path.is_file():
+        path.chmod(stat.S_IWRITE | stat.S_IREAD)
 
 
 def clone_or_copy(source: Path, target: Path) -> None:
@@ -150,8 +174,10 @@ def clone_or_copy(source: Path, target: Path) -> None:
             cloned = libc.clonefile(os.fsencode(source), os.fsencode(partial), 0) == 0
         if not cloned:
             shutil.copy2(source, partial)
+        make_writable(target)
         os.replace(partial, target)
     finally:
+        make_writable(partial)
         partial.unlink(missing_ok=True)
 
 
@@ -255,6 +281,19 @@ def select_by_name(playlists: list[Playlist], names: list[str]) -> list[Playlist
     return list(selected.values())
 
 
+def parse_typed_path(text: str) -> Path:
+    """Handle paths that were dragged into the terminal."""
+    text = text.strip()
+    if sys.platform == "win32":
+        # backslashes are part of the path here, only remove the quotes
+        return Path(text.strip("\"'")).expanduser()
+    try:
+        parts = shlex.split(text)  # the terminal adds '\\ ' or quotes
+    except ValueError:
+        parts = [text]
+    return Path(parts[0] if len(parts) == 1 else text).expanduser()
+
+
 def ask_destination() -> Path:
     """Show the Finder folder picker. If that fails, ask for a typed or dragged path."""
     if sys.platform == "darwin":
@@ -271,14 +310,10 @@ def ask_destination() -> Path:
             return Path(result.stdout.rstrip("\n"))
         if "-128" in result.stderr:  # Cancel button
             sys.exit("Cancelled.")
-    text = input("Output folder (you can drag it here from Finder): ").strip()
-    try:
-        parts = shlex.split(text)  # Terminal adds '\ ' or quotes
-    except ValueError:
-        parts = [text]
+    text = input("Output folder (you can drag it here): ").strip()
     if not text:
         sys.exit("No output folder given.")
-    return Path(parts[0] if len(parts) == 1 else text).expanduser()
+    return parse_typed_path(text)
 
 
 def main() -> None:
@@ -371,6 +406,8 @@ def main() -> None:
 
 
 def main_cli() -> None:
+    # an old Windows code page must not crash the program on a special character
+    sys.stdout.reconfigure(errors="replace")
     try:
         main()
     except (KeyboardInterrupt, EOFError):
