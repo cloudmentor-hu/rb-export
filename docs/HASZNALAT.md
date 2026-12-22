@@ -70,6 +70,7 @@ uv run rb-export
 | `-p NÉV`, `--playlist NÉV` | exportálandó lista; többször is megadható |
 | `-d MAPPA`, `--dest MAPPA` | célmappa (ha nem létezik, létrejön) |
 | `-n`, `--dry-run` | próbafutás |
+| `-o`, `--overwrite` | a célmappában meglévő fájlok felülírása |
 | `--db FÁJL` | a `master.db` helye, ha a program nem találja |
 | `-h`, `--help` | súgó |
 
@@ -111,15 +112,25 @@ Export/
 - A névben nem használható karakterek (`/ \ : * ? " < > |`) helyére `-` kerül.
 - Egy listában többször szereplő fájl egyszer másolódik át.
 
-## 5. Újrafuttatás
+## 5. Meglévő fájlok és újrafuttatás
 
+Ha a célmappában már van ilyen nevű fájl, a program **alapértelmezésben nem írja felül**.
 Ugyanabba a célmappába bármikor futtathatod újra:
 
-- a már meglévő (azonos méretű és módosítási idejű) fájlokat kihagyja,
+- az azonos méretű és módosítási idejű fájlokat „már megvolt” néven számolja,
+- az eltérő tartalmúakat is meghagyja, és `megmaradt:` sorban kiírja,
 - csak az új számokat másolja,
 - semmit nem töröl: a listából kivett számok a mappában maradnak.
 
-Ha tiszta másolatot szeretnél, exportálj új, üres mappába.
+Felülíráshoz add meg az `--overwrite` (`-o`) kapcsolót. Ekkor a listában szereplő
+összes meglévő fájlt újramásolja:
+
+```bash
+uv run rb-export -p "Esküvő" -d ~/Desktop/Export --overwrite
+```
+
+Előtte a `--overwrite --dry-run` párossal megnézheted, hány fájlt érintene.
+A felülírt fájl korábbi változata nem állítható vissza.
 
 ## 6. Az összesítés értelmezése
 

@@ -38,14 +38,14 @@ majd Finder ablakban a célmappát.
 | `-p NÉV`, `--playlist NÉV` | lista neve vagy `Mappa/Név`, többször is megadható |
 | `-d MAPPA`, `--dest MAPPA` | célmappa |
 | `-n`, `--dry-run` | próbafutás, nem másol |
+| `-o`, `--overwrite` | meglévő fájlok felülírása (alapból megmaradnak) |
 | `--db FÁJL` | `master.db` útvonala, ha a program nem találja |
 
 ## Működés
 
 - Az adatbázist csak olvassa, az eredeti fájlokhoz nem nyúl. Érdemes közben bezárni a Rekordboxot.
 - APFS köteten belül klónoz (azonnali, nem foglal extra helyet), egyébként másol.
-- Újrafuttatáskor a már meglévő fájlokat kihagyja. Eltérő tartalmú fájlt nem ír felül,
-  hanem ` (2)` utótaggal másol.
+- A célmappában meglévő fájlt alapból nem ír felül; `--overwrite` kapcsolóval igen.
 - Azonos nevű listáknál a célmappa neve tartalmazza a Rekordbox mappát is (`Klub - Set`).
 - A listából eltávolított számokat a célmappából nem törli.
 - A hiányzó és streaming számokat kiírja; ilyenkor a kilépési kód 1.

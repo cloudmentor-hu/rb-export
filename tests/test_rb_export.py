@@ -80,6 +80,26 @@ def test_export_and_rerun(library, tmp_path, monkeypatch, capsys):
     assert len(list(folder.iterdir())) == 3
 
 
+def test_existing_file_kept_unless_overwrite(library, tmp_path, monkeypatch, capsys):
+    dest = tmp_path / "out"
+    target = dest / "Warm-up" / "track.mp3"
+    target.parent.mkdir(parents=True)
+    target.write_text("saját tartalom")
+    args = ("--db", library, "-d", dest, "-p", "Warm/up")
+
+    run(monkeypatch, *args)
+    assert target.read_text() == "saját tartalom"
+    assert "megmaradt: track.mp3" in capsys.readouterr().out
+
+    run(monkeypatch, *args, "--overwrite", "-n")
+    assert target.read_text() == "saját tartalom"
+
+    run(monkeypatch, *args, "--overwrite")
+    assert target.read_text() == "a/track.mp3"
+    assert "3 másolva, 0 már megvolt" in capsys.readouterr().out.split("->")[-1]
+    assert len(list(target.parent.iterdir())) == 3
+
+
 def test_interactive_dry_run(library, tmp_path, monkeypatch, capsys):
     answers = iter(["9", "1-3", str(tmp_path / "my\\ out")])
     monkeypatch.setattr("builtins.input", lambda _: next(answers))

@@ -157,10 +157,16 @@ def same_file(source: Path, target: Path) -> bool:
     return a.st_size == b.st_size and abs(a.st_mtime - b.st_mtime) <= 2
 
 
-def export_playlist(tracks: list, folder: Path, dry_run: bool) -> tuple[int, int, list[str]]:
-    """Visszaadja: (másolt, már megvolt, hiányzó számok)."""
-    copied = skipped = 0
-    missing: list[str] = []
+@dataclass
+class Result:
+    copied: int
+    skipped: int
+    kept: list[str]  # meglévő, a forrástól eltérő fájlok, amelyek megmaradtak
+    missing: list[str]
+
+
+def export_playlist(tracks: list, folder: Path, dry_run: bool, overwrite: bool = False) -> Result:
+    result = Result(0, 0, [], [])
     seen: set[Path] = set()
     used: set[str] = set()
     if not dry_run:
@@ -169,7 +175,7 @@ def export_playlist(tracks: list, folder: Path, dry_run: bool) -> tuple[int, int
     for track in tracks:
         source = find_source(track)
         if source is None:
-            missing.append(f"{track.Title or '?'}  [{track.FolderPath or 'nincs útvonal'}]")
+            result.missing.append(f"{track.Title or '?'}  [{track.FolderPath or 'nincs útvonal'}]")
             continue
         if source in seen:  # ugyanaz a szám többször van a listában
             continue
@@ -178,22 +184,26 @@ def export_playlist(tracks: list, folder: Path, dry_run: bool) -> tuple[int, int
         base = safe_name(source.name)
         stem, ext = os.path.splitext(base)
         name, n = base, 2
-        while True:
-            target = folder / name
-            if name_key(name) not in used:
-                if not target.exists():
-                    if not dry_run:
-                        clone_or_copy(source, target)
-                    copied += 1
-                    break
-                if target.is_file() and same_file(source, target):
-                    skipped += 1
-                    break
-            # más tartalmú fájl ugyanezen a néven: nem írjuk felül
+        while name_key(name) in used:  # a lista két eltérő fájlja ugyanazon a néven
             name, n = f"{stem} ({n}){ext}", n + 1
         used.add(name_key(name))
+        target = folder / name
 
-    return copied, skipped, missing
+        if target.exists():
+            if target.samefile(source):  # a célmappa maga az eredeti hely
+                result.skipped += 1
+                continue
+            if not overwrite:
+                if target.is_file() and same_file(source, target):
+                    result.skipped += 1
+                else:
+                    result.kept.append(name)
+                continue
+        if not dry_run:
+            clone_or_copy(source, target)
+        result.copied += 1
+
+    return result
 
 
 # --- felület ---------------------------------------------------------------
@@ -272,6 +282,10 @@ def main() -> None:
     )
     parser.add_argument("-d", "--dest", type=Path, help="célmappa")
     parser.add_argument("-n", "--dry-run", action="store_true", help="próbafutás, nem másol")
+    parser.add_argument(
+        "-o", "--overwrite", action="store_true",
+        help="a célmappában meglévő fájlok felülírása (alapból megmaradnak)",
+    )
     parser.add_argument("--db", type=Path, help="master.db útvonala, ha nem a szokásos helyen van")
     args = parser.parse_args()
 
@@ -314,7 +328,8 @@ def main() -> None:
             folder = dest / folders[p.id]
             print(f"\n{p.label} -> {folder}")
             try:
-                copied, skipped, missing = export_playlist(playlist_tracks(db, p), folder, args.dry_run)
+                tracks = playlist_tracks(db, p)
+                result = export_playlist(tracks, folder, args.dry_run, args.overwrite)
             except OSError as exc:
                 if exc.errno == errno.ENOSPC:
                     sys.exit("Betelt a célmeghajtó.")
@@ -326,10 +341,14 @@ def main() -> None:
                 failed = True
                 continue
             verb = "másolandó" if args.dry_run else "másolva"
-            print(f"  {copied} {verb}, {skipped} már megvolt, {len(missing)} hiányzik")
-            for item in missing:
+            print(f"  {result.copied} {verb}, {result.skipped} már megvolt, {len(result.missing)} hiányzik")
+            if result.kept:
+                print(f"  {len(result.kept)} eltérő fájl megmaradt (felülírás: --overwrite)")
+                for item in result.kept:
+                    print(f"    megmaradt: {item}")
+            for item in result.missing:
                 print(f"    hiányzik: {item}")
-            failed = failed or bool(missing)
+            failed = failed or bool(result.missing)
 
         if failed:
             sys.exit(1)
