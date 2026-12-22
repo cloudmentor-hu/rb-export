@@ -1,0 +1,24 @@
+[project]
+name = "rb-export"
+version = "0.1.0"
+description = "Rekordbox 7 lejátszási listák zenefájljainak exportálása mappákba (macOS)"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.13"
+dependencies = ["pyrekordbox>=0.5,<0.6"]
+
+[project.scripts]
+rb-export = "rb_export:main_cli"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+only-include = ["rb_export.py"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

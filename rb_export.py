@@ -1,8 +1,4 @@
 #!/usr/bin/env python3
-# /// script
-# requires-python = ">=3.13"
-# dependencies = ["pyrekordbox>=0.5,<0.6"]
-# ///
 """Rekordbox 7 lejátszási listák zenefájljainak exportálása mappákba (macOS).
 
 Az adatbázist csak olvassa, az eredeti zenefájlokhoz nem nyúl.
@@ -339,8 +335,12 @@ def main() -> None:
             sys.exit(1)
 
 
-if __name__ == "__main__":
+def main_cli() -> None:
     try:
         main()
     except (KeyboardInterrupt, EOFError):
         sys.exit("\nMegszakítva.")
+
+
+if __name__ == "__main__":
+    main_cli()

@@ -12,24 +12,17 @@ célmappa/
 
 ## Indítás
 
-[uv](https://docs.astral.sh/uv/) segítségével (a függőségeket maga telepíti):
+[uv](https://docs.astral.sh/uv/) kell hozzá (`brew install uv`). A Pythont és a függőségeket
+a `pyproject.toml` alapján maga telepíti:
 
 ```bash
-uv run rb_export.py
+uv run rb-export
 ```
 
-Vagy sima Pythonnal:
+Ha bárhonnan indítható parancsként szeretnéd, a projekt mappájában:
 
 ```bash
-python3 -m venv .venv
-```
-
-```bash
-.venv/bin/pip install -r requirements.txt
-```
-
-```bash
-.venv/bin/python rb_export.py
+uv tool install .
 ```
 
 ## Használat
@@ -58,5 +51,5 @@ majd Finder ablakban a célmappát.
 ## Teszt
 
 ```bash
-uv run --with 'pyrekordbox>=0.5,<0.6' --with pytest pytest
+uv run pytest
 ```
