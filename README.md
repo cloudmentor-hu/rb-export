@@ -29,7 +29,17 @@ Full guide: [How to use rb-export](docs/USAGE.md)
 - The Rekordbox database is only read. Your original music files are never changed.
 - Files that already exist in the output folder are kept. Use `--overwrite` to replace them.
 
-## Run the tests
+## Checks
+
+GitHub runs these on every pull request. You can run them yourself:
+
+```bash
+uv run ruff check .
+```
+
+```bash
+uv run ruff format --check .
+```
 
 ```bash
 uv run pytest

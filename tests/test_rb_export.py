@@ -31,20 +31,37 @@ def library(tmp_path):
                 column.nullable = True
     models.Base.metadata.create_all(engine)
     with Session(engine) as s:
+
         def playlist(id, name, attr, parent="root", seq=1, deleted=0):
-            s.add(models.DjmdPlaylist.create(
-                ID=id, Name=name, Attribute=attr, ParentID=parent, Seq=seq, rb_local_deleted=deleted))
+            s.add(
+                models.DjmdPlaylist.create(
+                    ID=id,
+                    Name=name,
+                    Attribute=attr,
+                    ParentID=parent,
+                    Seq=seq,
+                    rb_local_deleted=deleted,
+                )
+            )
 
         playlist("1", "Club", 1)
         playlist("2", "Warm/up", 0, parent="1")
         playlist("3", "Set", 0, seq=2)
         playlist("4", "Set", 0, parent="1", seq=2)
         playlist("5", "Deleted", 0, seq=3, deleted=1)
-        paths = [str(music / "a/track.mp3"), str(music / "b/track.mp3"),
-                 str(music / "c/Árvíztűrő.wav"), str(music / "gone.mp3")]
+        paths = [
+            str(music / "a/track.mp3"),
+            str(music / "b/track.mp3"),
+            str(music / "c/Árvíztűrő.wav"),
+            str(music / "gone.mp3"),
+        ]
         for i, path in enumerate(paths, 1):
             s.add(models.DjmdContent.create(ID=str(i), Title=f"T{i}", FolderPath=path))
-            s.add(models.DjmdSongPlaylist.create(ID=str(i), PlaylistID="2", ContentID=str(i), TrackNo=i))
+            s.add(
+                models.DjmdSongPlaylist.create(
+                    ID=str(i), PlaylistID="2", ContentID=str(i), TrackNo=i
+                )
+            )
         s.commit()
     engine.dispose()
     return db_path
@@ -71,7 +88,11 @@ def test_export_and_rerun(library, tmp_path, monkeypatch, capsys):
     args = ("--db", library, "-d", dest, "-p", "Warm/up")
     assert run(monkeypatch, *args) == 1  # one file is missing
     folder = dest / "Warm-up"
-    assert sorted(p.name for p in folder.iterdir()) == ["track (2).mp3", "track.mp3", "Árvíztűrő.wav"]
+    assert sorted(p.name for p in folder.iterdir()) == [
+        "track (2).mp3",
+        "track.mp3",
+        "Árvíztűrő.wav",
+    ]
     assert (folder / "track (2).mp3").read_text() == "b/track.mp3"
     assert "3 copied, 0 already there, 1 missing" in capsys.readouterr().out
 

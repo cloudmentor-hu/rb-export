@@ -128,7 +128,11 @@ def find_source(track) -> Path | None:
     for raw in (track.FolderPath, track.rb_LocalFolderPath):
         if not raw or not raw.startswith("/"):  # streaming or cloud ID
             continue
-        for candidate in (raw, unicodedata.normalize("NFC", raw), unicodedata.normalize("NFD", raw)):
+        for candidate in (
+            raw,
+            unicodedata.normalize("NFC", raw),
+            unicodedata.normalize("NFD", raw),
+        ):
             path = Path(candidate)
             if path.is_file():
                 return path
@@ -255,7 +259,11 @@ def ask_destination() -> Path:
     """Show the Finder folder picker. If that fails, ask for a typed or dragged path."""
     if sys.platform == "darwin":
         result = subprocess.run(
-            ["osascript", "-e", 'POSIX path of (choose folder with prompt "Where should I copy the music?")'],
+            [
+                "osascript",
+                "-e",
+                'POSIX path of (choose folder with prompt "Where should I copy the music?")',
+            ],
             capture_output=True,
             text=True,
         )
@@ -277,16 +285,23 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Copy Rekordbox 7 playlists into folders.")
     parser.add_argument("-l", "--list", action="store_true", help="only show the playlists")
     parser.add_argument(
-        "-p", "--playlist", action="append", metavar="NAME",
+        "-p",
+        "--playlist",
+        action="append",
+        metavar="NAME",
         help="playlist name or 'Folder/Name' (can be used many times)",
     )
     parser.add_argument("-d", "--dest", type=Path, help="output folder")
     parser.add_argument("-n", "--dry-run", action="store_true", help="test run, nothing is copied")
     parser.add_argument(
-        "-o", "--overwrite", action="store_true",
+        "-o",
+        "--overwrite",
+        action="store_true",
         help="replace files that already exist (default: keep them)",
     )
-    parser.add_argument("--db", type=Path, help="path of master.db, if it is not in the usual place")
+    parser.add_argument(
+        "--db", type=Path, help="path of master.db, if it is not in the usual place"
+    )
     args = parser.parse_args()
 
     try:
@@ -341,7 +356,8 @@ def main() -> None:
                 failed = True
                 continue
             verb = "to copy" if args.dry_run else "copied"
-            print(f"  {result.copied} {verb}, {result.skipped} already there, {len(result.missing)} missing")
+            missing = len(result.missing)
+            print(f"  {result.copied} {verb}, {result.skipped} already there, {missing} missing")
             if result.kept:
                 print(f"  {len(result.kept)} different file(s) kept (to replace: --overwrite)")
                 for item in result.kept:
