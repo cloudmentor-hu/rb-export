@@ -10,6 +10,8 @@ célmappa/
 └── Másik lista/
 ```
 
+Részletes leírás: [használati útmutató](docs/HASZNALAT.md).
+
 ## Indítás
 
 [uv](https://docs.astral.sh/uv/) kell hozzá (`brew install uv`). A Pythont és a függőségeket
