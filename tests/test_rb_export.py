@@ -1,4 +1,4 @@
-"""Végponttól végpontig teszt egy mesterségesen felépített, titkosított master.db-vel."""
+"""End-to-end tests with a small, encrypted, hand-made master.db."""
 
 import sys
 from pathlib import Path
@@ -18,13 +18,13 @@ import rb_export
 @pytest.fixture
 def library(tmp_path):
     music = tmp_path / "music"
-    for rel in ("a/track.mp3", "b/track.mp3", "c/Árvíztűrő.wav"):
+    for rel in ("a/track.mp3", "b/track.mp3", "c/Árvíztűrő.wav"):  # non-ASCII name on purpose
         (music / rel).parent.mkdir(parents=True, exist_ok=True)
         (music / rel).write_text(rel)
 
     db_path = tmp_path / "master.db"
     engine = create_engine(f"sqlite+pysqlcipher://:{deobfuscate(BLOB)}@/{db_path}?", module=dbapi2)
-    # a modellek típusjelölése minden oszlopot kötelezővé tenne, a valódi DB nem ilyen
+    # the model type hints would make every column required; a real DB is not like that
     for table in models.Base.metadata.tables.values():
         for column in table.columns:
             if not column.primary_key:
@@ -35,13 +35,13 @@ def library(tmp_path):
             s.add(models.DjmdPlaylist.create(
                 ID=id, Name=name, Attribute=attr, ParentID=parent, Seq=seq, rb_local_deleted=deleted))
 
-        playlist("1", "Klub", 1)
+        playlist("1", "Club", 1)
         playlist("2", "Warm/up", 0, parent="1")
         playlist("3", "Set", 0, seq=2)
         playlist("4", "Set", 0, parent="1", seq=2)
-        playlist("5", "Törölt", 0, seq=3, deleted=1)
+        playlist("5", "Deleted", 0, seq=3, deleted=1)
         paths = [str(music / "a/track.mp3"), str(music / "b/track.mp3"),
-                 str(music / "c/Árvíztűrő.wav"), str(music / "nincs.mp3")]
+                 str(music / "c/Árvíztűrő.wav"), str(music / "gone.mp3")]
         for i, path in enumerate(paths, 1):
             s.add(models.DjmdContent.create(ID=str(i), Title=f"T{i}", FolderPath=path))
             s.add(models.DjmdSongPlaylist.create(ID=str(i), PlaylistID="2", ContentID=str(i), TrackNo=i))
@@ -62,21 +62,21 @@ def run(monkeypatch, *args):
 def test_tree_and_folder_names(library):
     with rb_export.open_database(library) as db:
         playlists = rb_export.load_playlists(db)
-    assert [p.label for p in playlists] == ["Klub", "Klub/Warm/up", "Klub/Set", "Set"]
-    assert rb_export.folder_names(playlists) == {"2": "Warm-up", "4": "Klub - Set", "3": "Set"}
+    assert [p.label for p in playlists] == ["Club", "Club/Warm/up", "Club/Set", "Set"]
+    assert rb_export.folder_names(playlists) == {"2": "Warm-up", "4": "Club - Set", "3": "Set"}
 
 
 def test_export_and_rerun(library, tmp_path, monkeypatch, capsys):
     dest = tmp_path / "out"
     args = ("--db", library, "-d", dest, "-p", "Warm/up")
-    assert run(monkeypatch, *args) == 1  # egy fájl hiányzik
+    assert run(monkeypatch, *args) == 1  # one file is missing
     folder = dest / "Warm-up"
     assert sorted(p.name for p in folder.iterdir()) == ["track (2).mp3", "track.mp3", "Árvíztűrő.wav"]
     assert (folder / "track (2).mp3").read_text() == "b/track.mp3"
-    assert "3 másolva, 0 már megvolt, 1 hiányzik" in capsys.readouterr().out
+    assert "3 copied, 0 already there, 1 missing" in capsys.readouterr().out
 
     run(monkeypatch, *args)
-    assert "0 másolva, 3 már megvolt, 1 hiányzik" in capsys.readouterr().out
+    assert "0 copied, 3 already there, 1 missing" in capsys.readouterr().out
     assert len(list(folder.iterdir())) == 3
 
 
@@ -84,19 +84,19 @@ def test_existing_file_kept_unless_overwrite(library, tmp_path, monkeypatch, cap
     dest = tmp_path / "out"
     target = dest / "Warm-up" / "track.mp3"
     target.parent.mkdir(parents=True)
-    target.write_text("saját tartalom")
+    target.write_text("my own content")
     args = ("--db", library, "-d", dest, "-p", "Warm/up")
 
     run(monkeypatch, *args)
-    assert target.read_text() == "saját tartalom"
-    assert "megmaradt: track.mp3" in capsys.readouterr().out
+    assert target.read_text() == "my own content"
+    assert "kept: track.mp3" in capsys.readouterr().out
 
     run(monkeypatch, *args, "--overwrite", "-n")
-    assert target.read_text() == "saját tartalom"
+    assert target.read_text() == "my own content"
 
     run(monkeypatch, *args, "--overwrite")
     assert target.read_text() == "a/track.mp3"
-    assert "3 másolva, 0 már megvolt" in capsys.readouterr().out.split("->")[-1]
+    assert "3 copied, 0 already there" in capsys.readouterr().out.split("->")[-1]
     assert len(list(target.parent.iterdir())) == 3
 
 
@@ -105,7 +105,7 @@ def test_interactive_dry_run(library, tmp_path, monkeypatch, capsys):
     monkeypatch.setattr("builtins.input", lambda _: next(answers))
     assert run(monkeypatch, "--db", library, "-n") == 1
     out = capsys.readouterr().out
-    assert "Érvénytelen" in out and "3 másolandó" in out
+    assert "Invalid" in out and "3 to copy" in out
     assert not (tmp_path / "my out").exists()
 
 

@@ -1,56 +1,35 @@
 # rb-export
 
-Rekordbox 7 lejátszási listák zenefájljainak átmásolása mappákba, macOS-en, Python 3.13+ alatt.
+Copy the music files of your Rekordbox 7 playlists into folders.
+Each playlist gets its own folder. Made for macOS, needs Python 3.13 or newer.
 
 ```
-célmappa/
-├── Lista neve/
-│   ├── szám1.mp3
-│   └── szám2.flac
-└── Másik lista/
+output folder/
+├── Playlist name/
+│   ├── track1.mp3
+│   └── track2.flac
+└── Another playlist/
 ```
 
-Részletes leírás: [használati útmutató](docs/HASZNALAT.md).
+## Quick start
 
-## Indítás
-
-[uv](https://docs.astral.sh/uv/) kell hozzá (`brew install uv`). A Pythont és a függőségeket
-a `pyproject.toml` alapján maga telepíti:
+You need [uv](https://docs.astral.sh/uv/) (`brew install uv`).
+It installs Python and everything else for you.
 
 ```bash
 uv run rb-export
 ```
 
-Ha bárhonnan indítható parancsként szeretnéd, a projekt mappájában:
+The program shows your playlists, asks which ones you want, and then asks for the output folder.
 
-```bash
-uv tool install .
-```
+Full guide: [How to use rb-export](docs/USAGE.md)
 
-## Használat
+## Good to know
 
-Paraméterek nélkül kilistázza a lejátszási listákat, bekéri a sorszámokat (pl. `1,3-5`),
-majd Finder ablakban a célmappát.
+- The Rekordbox database is only read. Your original music files are never changed.
+- Files that already exist in the output folder are kept. Use `--overwrite` to replace them.
 
-| Kapcsoló | Mit csinál |
-|---|---|
-| `-l`, `--list` | csak kilistázza a lejátszási listákat |
-| `-p NÉV`, `--playlist NÉV` | lista neve vagy `Mappa/Név`, többször is megadható |
-| `-d MAPPA`, `--dest MAPPA` | célmappa |
-| `-n`, `--dry-run` | próbafutás, nem másol |
-| `-o`, `--overwrite` | meglévő fájlok felülírása (alapból megmaradnak) |
-| `--db FÁJL` | `master.db` útvonala, ha a program nem találja |
-
-## Működés
-
-- Az adatbázist csak olvassa, az eredeti fájlokhoz nem nyúl. Érdemes közben bezárni a Rekordboxot.
-- APFS köteten belül klónoz (azonnali, nem foglal extra helyet), egyébként másol.
-- A célmappában meglévő fájlt alapból nem ír felül; `--overwrite` kapcsolóval igen.
-- Azonos nevű listáknál a célmappa neve tartalmazza a Rekordbox mappát is (`Klub - Set`).
-- A listából eltávolított számokat a célmappából nem törli.
-- A hiányzó és streaming számokat kiírja; ilyenkor a kilépési kód 1.
-
-## Teszt
+## Run the tests
 
 ```bash
 uv run pytest
